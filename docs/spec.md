@@ -10,7 +10,7 @@ Accountable helps a small business keep track of its customers, sales and follow
 4. **Close dates.** Won and Lost deals initially close on today's date, which can be corrected to a past or current date. Reopening requires a newly chosen expected close date.
 5. **Probabilities.** Moving a deal to a new stage sets that stage's default probability. The salesperson can adjust it in open stages. Won stays at 100% and Lost stays at 0%.
 
-The detailed implementation assumptions are in Part 2. Final visual choices, performance measurements and platform verification will be settled during the next stages.
+The detailed implementation assumptions and approved visual design are in Part 2. Performance measurements and platform verification will be settled during the next stages.
 
 ## The product
 
@@ -18,7 +18,7 @@ The salesperson starts their day by reviewing sales and outstanding follow-ups. 
 
 The five main areas support that working day.
 
-- **Dashboard** gives a clear overview of sales results, current opportunities and upcoming or overdue work.
+- **Dashboard** gives a clear overview of sales results, current opportunities and upcoming or overdue work, with a historical sales funnel that shows how much deal value has reached each stage from New through Won.
 - **Organizations** keeps the companies the business deals with, together with their contacts and deals.
 - **Contacts** manages the people involved in those relationships, from new leads to existing customers, and shows their activity history.
 - **Deals** tracks each potential sale, including its value, progress, probability and close date.
@@ -36,7 +36,7 @@ Sign-in, accounts, shared data between users, public hosting, phone layouts, dar
 
 ## Reading the rest of the specification
 
-Part 1 defines the testable product requirements. Part 2 describes the architecture, data, interface and verification design. The agreed [intent](intent.md) governs product behavior and the [technology stack](TECH_STACK.md) governs technology choices. The chosen design mockups will establish the final visual layout.
+Part 1 defines the testable product requirements. Part 2 describes the architecture, data, interface and verification design. The agreed [intent](intent.md) governs product behavior and the [technology stack](TECH_STACK.md) governs technology choices. The owner selected [mockup 4](mockups/04-combined.html) as the visual reference for the Dashboard and Pipeline.
 
 # Part 1 — Requirements
 
@@ -56,6 +56,8 @@ Part 1 defines the testable product requirements. Part 2 describes the architect
 | Open pipeline value | Sum of all active open deal values, regardless of expected close date. |
 | Weighted value | Deal value in cents multiplied by probability divided by 100, rounded half up to the nearest cent for that deal. |
 | Expected revenue | Sum of the weighted values of all active open deals. |
+| Furthest stage reached | The highest-ranked stage in New, Qualified, Proposal, Negotiation, Won that a deal has ever occupied. Every deal starts with at least New for reporting purposes. |
+| Cumulative funnel value | Sum of the current unweighted values of active deals that have reached the given stage or any later stage through Won at any time. |
 | Month won | Calendar month of the current actual close date of an active deal currently in Won. |
 | Outstanding follow-up | An active user activity with a follow-up date whose done flag is false. |
 | Overdue / due today / upcoming | Follow-up date before / equal to / after today, respectively. All three are outstanding tasks until completed or deleted. |
@@ -69,7 +71,7 @@ Part 1 defines the testable product requirements. Part 2 describes the architect
 - **APP-03.** Each section has its own page title and a prominent primary action when a record can be added there. Users can return to the parent section or previous record from detail pages. Preserve the previous list's search, sort and filters when returning.
 - **APP-04.** When opening a known deleted ID from an existing link, show its retained historical detail and deletion status. When a record ID or route does not exist, show a clear message and a way to return to the appropriate section.
 - **APP-05.** An unavailable backend produces a recoverable error with instructions to check that Accountable is running and a Retry action. If valid data was already displayed, indicate that it might be out of date while retaining it. An error must never appear as an empty successful list.
-- **APP-06.** The application uses the Accountable brand in light mode. Layout and information hierarchy support everyday CRM work at laptop and desktop sizes.
+- **APP-06.** The application uses the Accountable brand in light mode and follows the selected mockup 4. Layout and information hierarchy support everyday CRM work at laptop and desktop sizes. Display all USD amounts with the `$` prefix, thousands separators and two decimal places. Chart axes may use abbreviated dollar amounts, with exact amounts in tooltips. Use this same formatting in summaries, tables, details, Pipeline cards and charts, and show a dollar prefix in monetary input fields.
 - **APP-07.** A first-time salesperson can find the five sections and discover the actions to add a contact, add a deal, log a follow-up, and move a deal within a few minutes without training. Verify this with a person using the completed browser application.
 
 ## 3. Shared record tables and forms
@@ -141,7 +143,7 @@ Organization counts are counts of active contacts and active deals, respectively
 - **DEAL-01.** The Deals section lists stage, organization, optional main contact, value, probability, and applicable close date. A late deal has a visible Overdue label and alert color accent next to its date. The detail page shows the same values, links to organization/main contact, and the full deal Activity timeline, with Edit, Delete and Log activity actions. Historical deal details are read-only and labeled Deleted.
 - **DEAL-02.** A newly created deal uses the selected stage's default probability. The main Deals Add action starts at New and the Pipeline column Add action starts at its column's stage. Every open deal has an expected close date. Every closed deal has an actual close date.
 - **DEAL-03.** The stages, their order and probabilities are fixed as below. Editing an open deal in its current stage allows a manual probability override, which persists through any unrelated edit or same-stage reorder. The UI displays Won and Lost probabilities read-only and the backend enforces them.
-- **DEAL-04.** All stage transitions, regardless of entry point, follow the transition table below. In particular, changing stage resets probability and records exactly one stage change Activity. A same-stage reorder or unrelated edit creates no stage change Activity.
+- **DEAL-04.** All stage transitions, regardless of entry point, follow the transition table below. In particular, changing stage resets probability and records exactly one stage change Activity with the previous and destination stages. Retain the recorded stages for historical funnel reporting. A same-stage reorder or unrelated edit creates no stage change Activity.
 - **DEAL-05.** Entering Won or Lost (including creating directly in those stages) assigns today's actual close date. If an expected close date was already saved, retain it as historical data. A deal created directly in a closed stage starts without an expected date. Creating directly in a closed stage records no transition because there was no previous stage.
 - **DEAL-06.** On a closed deal's edit form, if it remains in that same closed stage, allow correcting its actual date to any past or current date. Changing unrelated fields keeps the saved actual date. Date correction alone creates no stage change Activity and keeps the fixed probability. Revise any affected dashboard month totals.
 - **DEAL-07.** Reopening a closed deal in an open stage requires an explicitly selected new expected close date before the save. Start that date field empty. The salesperson may deliberately choose any valid expected date. Clear the stored current actual date, retain earlier stage-change entries and apply the new stage's probability atomically. Cancel leaves all fields, card position and history unchanged.
@@ -174,7 +176,7 @@ Organization counts are counts of active contacts and active deals, respectively
 - **DEL-03.** Active lists and new-record selection options exclude deleted records. Any surviving reference (for example, an active deal's organization) shows the original record name with a Deleted label and opens the retained detail. The record's retained values and relationships remain available for reading through those references. An otherwise unreachable deleted record is still accessible by a database administrator directly in SQLite.
 - **DEL-04.** Active related records remain accessible and independently editable when their organization, contact or deal is marked deleted. The salesperson can replace retained relationship values with eligible records. They can clear a deal's optional main contact.
 - **DEL-05.** Deleted deals disappear from the Pipeline and all Dashboard deal metrics, including prior monthly wins and revenue. Deleting their organization or main contact leaves the deal itself active and its metrics unchanged.
-- **DEL-06.** Deleted activities remain in their linked timelines, visibly labeled Deleted with their original data and references. They are read-only and excluded from Dashboard recent activity and outstanding tasks. This applies to user-logged activities and system stage change Activities.
+- **DEL-06.** Deleted activities remain in their linked timelines, visibly labeled Deleted with their original data and references. They are read-only and excluded from Dashboard recent activity and outstanding tasks. This applies to user-logged activities and system stage change Activities. A deleted stage change still records a stage that its deal reached, so it remains part of historical funnel calculations for active deals.
 - **DEL-07.** Active activities remain eligible for the Dashboard recent feed and their outstanding follow-ups remain actionable even if the linked parent organization, contact or deal is deleted. Show the deleted reference on the active activity or task. The deleted record itself contributes no metric or standalone dashboard entry.
 - **DEL-08.** Successful deletion refreshes affected active tables, board, totals, timelines and tasks. Deleting from a record detail returns to its active table. A rejected delete or cancelled confirmation leaves the previous view and data unchanged. Deleted details omit parent editing, creation and deletion actions, but users can navigate to and edit linked active records, and outstanding task actions operate on the active activities.
 
@@ -192,7 +194,7 @@ Counts reflect current linked data at the time the confirmation opens. The expli
 - **ACT-01.** Every active contact and active deal detail has a Log activity action. Users can add a Note, Call or Email, with a description, occurrence date and time (default now), and optional follow-up date. Creating an activity directly against a deleted contact or deal is invalid.
 - **ACT-02.** Contact activities store the contact reference. Deal activities store the deal reference and its main-contact reference, if present when the activity is saved. The backend derives the main-contact link from the current deal. When the deal has no main contact, the activity belongs to the deal timeline alone.
 - **ACT-03.** Store one activity row so both timelines reference the same ID. Changing the main contact affects future activity attribution. Historical activities retain their original contact ID, including contacts now irrelevant or deleted. If an existing deal still points to a former or deleted contact, its logged activity preserves that stored link until the salesperson reassigns or clears it. For example, Jane's past call stays with Jane when Alex becomes the main contact, and Alex's subsequent call is associated with Alex.
-- **ACT-04.** A successful change to a different deal stage creates one Stage change Activity with the deal ID, no contact ID, a system timestamp and description of the form “Moved from Proposal to Negotiation”. It appears on the deal timeline and recent activity feed. Its type, timestamp and description are system-managed and cannot be edited or assigned a follow-up. It can be marked deleted under DEL-06.
+- **ACT-04.** A successful change to a different deal stage creates one Stage change Activity with the deal ID, no contact ID, the previous and destination stages, a system timestamp and description of the form “Moved from Proposal to Negotiation”. It appears on the deal timeline and recent activity feed. Its type, previous and destination stages, timestamp and description are system-managed and cannot be edited or assigned a follow-up. It can be marked deleted under DEL-06.
 - **ACT-05.** Deal and contact timelines list their stored matching activities newest first by occurrence timestamp, then activity ID descending. Each item shows the type, local date/time, text, related contact/deal links, and follow-up date and completion state where applicable. A shared record appears once in each relevant timeline and once in the recent activity feed. All entries remain available in the timeline as it scrolls.
 - **ACT-06.** Active user activities support Edit and Delete from every timeline in which they appear. Edit allows type (Note, Call or Email), description, occurrence time and follow-up date or completion state, preserving the original reference IDs. The other timeline and Dashboard immediately reflect the same saved activity. Deleted entries expose no write actions.
 - **ACT-07.** Use a labeled placeholder for a timeline with no entries and offer Log activity for an active parent. Retained details show their activities, including deleted entries, with historical data readable.
@@ -218,10 +220,10 @@ Counts reflect current linked data at the time the confirmation opens. The expli
 
 - **DASH-01.** The Dashboard opens by default and shows the current open pipeline value and expected revenue prominently, making the current sales position visible from the first screen. Figures include all active open deals regardless of expected close date.
 - **DASH-02.** A revenue line chart shows USD won by month, and a count bar chart shows deals won by month, for exactly 12 consecutive local calendar months ending in the current month. Each month is shown even if its totals are zero. Use actual close dates of active deals currently in Won. Lost, deleted and reopened deals currently in an open stage contribute no wins. The current month is identified as in progress.
-- **DASH-03.** A horizontal funnel visualization displays the current unweighted value in each of New, Qualified, Proposal and Negotiation. Each stage has its name, amount and a width proportional to its value against a shared scale. Stages with no value are explicitly represented as zero. All four stages are visible in their fixed order. The funnel uses current open deal values, including late deals.
+- **DASH-03.** A tapered historical sales funnel shows how much value has reached each of five stages in order from New through Qualified, Proposal, Negotiation and Won. Count every active deal, including active Lost deals and deals outside the 12-month chart period, in New and every subsequent stage up to and including the furthest funnel stage it has ever occupied. A deal that skips stages counts for the intervening stages. Moving backwards, reopening or subsequently marking a deal Lost preserves its earlier progress. A deal created directly in Won counts in all five stages, and a deal created directly in Lost counts at least in New. Lost deals contribute through the furthest stage they reached, with no separate Lost segment. Exclude soft-deleted deals. Use each included deal's current unweighted value. The top width of each segment is proportional to its cumulative historical value on the shared scale. All five labels and amounts remain readable, including stages with zero value.
 - **DASH-04.** The outstanding follow-up panel displays every task in TASK-01 through TASK-05, with overdue and due-today work first. Tasks can scroll within the panel when necessary. Keep direct access to the task actions.
 - **DASH-05.** Recent activity shows the ten latest active activities, including stage change entries, sorted by occurrence time descending then ID descending. Include type, description or readable excerpt, related contact/deal links, and local date/time. If fewer than ten exist show those available. A shared activity produces one entry, and any deleted parent link is labeled.
-- **DASH-06.** Values and lists refresh after relevant writes. A deal edit, stage move, reopening, close-date correction, deletion, or follow-up addition, edit, completion or deletion changes all affected Dashboard metrics and lists on the next successful refresh. The board and dashboard use the same calculation definitions. Today and month boundaries use the server's local date.
+- **DASH-06.** Values and lists refresh after relevant writes. A deal edit, stage move, reopening, close-date correction, deletion, or follow-up addition, edit, completion or deletion changes all affected Dashboard metrics and lists on the next successful refresh. The board and Dashboard use the same underlying current open total calculations. The historical funnel uses each active deal's furthest stage reached and current value. Today and month boundaries use the server's local date.
 - **DASH-07.** Empty metrics remain visible at zero, months remain present, and every chart or task/activity panel offers a useful empty state. A zero denominator must not produce an invalid percentage or chart geometry. No deleted active record is displayed as a standalone Dashboard item or counted in metrics.
 
 ### Calculation rules
@@ -235,16 +237,18 @@ Counts reflect current linked data at the time the confirmation opens. The expli
 | Closed column value | Sum of active deals' unweighted values in Won or Lost. Expected revenue is omitted. |
 | Monthly win count | Active deals currently Won whose actual close date is within the calendar month's start-inclusive, next-month-start-exclusive interval. |
 | Monthly won revenue | Sum of the values of those monthly wins. |
-| Funnel | The four open stages' current unweighted values in order. |
+| Historical cumulative funnel | For each stage in New, Qualified, Proposal, Negotiation, Won, sum value_cents and count active deals whose furthest stage ever reached is that stage or later in this sequence. Include currently Lost deals from New through their furthest stage. Use each deal once per applicable segment, including previously completed Won deals that reopened. |
 | Follow-up count / status (if displayed) | Count active activities with date set and done=false, classified by date relative to Today. |
 
-Store and calculate money in integer cents. For example, a US$125.01 deal weighted at 25% produces US$31.25. A US$0.05 deal at 10% produces US$0.01. Adding two such five-cent deals produces US$0.02 in expected revenue, ensuring stage totals equal their deal-level weighted amounts.
+Store and calculate USD amounts in integer cents. For example, a $125.01 deal weighted at 25% produces $31.25. A $0.05 deal at 10% produces $0.01. Adding two such five-cent deals produces $0.02 in expected revenue, ensuring stage totals equal their deal-level weighted amounts.
+
+The approved mockup gives a concrete historical funnel example. The current stage values are $35,300.00 in New, $50,800.00 in Qualified, $74,500.00 in Proposal, $72,700.00 in Negotiation, $368,800.00 in Won and $38,200.00 in Lost. Its illustrative history includes Inventory rollout ($24,000.00), which moved back from Negotiation to Qualified, Annual renewal ($13,500.00), which reopened from Won in Negotiation, and three lost deals that previously reached Proposal ($17,000.00), Qualified ($12,400.00) and New ($8,800.00). All other deals' furthest stages are their current stages. The five historical cumulative values are $640,300.00, $596,200.00, $557,000.00, $465,500.00 and $382,300.00 respectively, with corresponding deal counts of 34, 30, 27, 23 and 20. Open pipeline value is $233,300.00. The historical Won segment includes the reopened renewal, while the monthly wins and Pipeline Won column use currently Won deals and therefore total $368,800.00 in this sample.
 
 ## 9. Sample data and lifecycle
 
 - **SEED-01.** On creating a fresh database, initialize the fictional sample dataset exactly once. An existing initialized database is never treated as fresh just because its active lists contain no records. Saved entries and deletion timestamps survive later starts.
 - **SEED-02.** Use deterministic content and relative dates so the first run and explicit seed look current on any local calendar date. Every section shows populated data with a useful range of statuses, stages, values, dates and activities.
-- **SEED-03.** Aim for the distribution below for the sample dataset. The sample shows late and upcoming work, optional main contacts, a former contact, weighted revenue and monthly won history. Record links and stage values satisfy the same persistence rules as manually entered data.
+- **SEED-03.** Aim for the distribution below for the sample dataset. The sample shows late and upcoming work, optional main contacts, a former contact, weighted revenue, monthly won history and plausible historical stage changes, including deals moved backwards, lost after reaching different stages and reopened from Won. Record links and stage values satisfy the same persistence rules as manually entered data.
 - **SEED-04.** Use wholly fictional business and person names, with email and website addresses using `.example` domains. Do not rely on any internet service or external media to display the sample records.
 
 | Record / subset | Target | Required coverage |
@@ -254,7 +258,7 @@ Store and calculate money in integer cents. For example, a US$125.01 deal weight
 | Open deals | 24 | Six in each open stage, at least five late, one due today, future dates spanning the next three months, and at least three manually overridden open probabilities |
 | Closed deals | 24 | 16 Won and 8 Lost dated across the past 12 calendar months, at least one win every month including this month |
 | Deals without main contact | At least 6 | Include both open and closed deals |
-| Activities | About 160 | All three user activity types, automatic stage-change examples, direct contact activities, shared deal/contact activities, deal-only activities, completed tasks and outstanding tasks |
+| Activities | About 160 | All three user activity types, automatic stage-change histories with structured previous and destination stages, direct contact activities, shared deal/contact activities, deal-only activities, completed tasks and outstanding tasks |
 | Outstanding follow-ups | At least 16 within activities | At least five overdue, two due today and five future-dated |
 
 Generate dates from the seed day so no sample actual close date is in the future, including when seeding on the first day of a month. Positions within each stage differ and are deterministic. Sample records are editable through the same product workflows.
@@ -281,7 +285,7 @@ Generate dates from the seed day so no sample actual close date is in the future
 
 ## Design assumptions and risks for implementation
 
-- **Visual design.** The layouts and dimensions below are proposed design baselines. They are intentionally adjustable during the mockup selection step, with the brand and page requirements governing every option. Small alert and information labels use darker shades of the corresponding brand colors to meet the contrast target. The color names and meanings remain consistent.
+- **Visual design.** The owner approved mockup 4, combining the compact navigation and Pipeline of option 3 with the Dashboard layout and overall look of option 1. The layouts and dimensions below describe that design. Small alert and information labels use darker shades of the corresponding brand colors to meet the contrast target.
 - **Small local dataset.** The intended dataset is a few hundred records. A representative 500-record active dataset plus retained history is the proposed workload for performance checks. The latency budgets and desktop sizes below are verification targets, pending measurement on the machine used for development.
 - **Dependency selection.** The library choices and reference versions in the design draw on the course MVP's manifest. Exact compatible versions, platform behavior and performance are to be checked during implementation and recorded in the lockfiles and test results. No install or runtime compatibility result has been established by this specification alone.
 - **Local data ownership.** The application uses one SQLite file on the user's computer. The documented reset deliberately replaces the dataset, including deleted history. Database migrations must preserve user data. The user can protect that file with ordinary local file backups while the app is stopped.
@@ -435,11 +439,13 @@ Represent timestamps as UTC ISO 8601 text with consistent fractional precision a
 | contact_id | Integer FK → contacts.id, nullable | Stored at activity creation, including the deal's main contact if present |
 | deal_id | Integer FK → deals.id, nullable | Stored when activity is about a deal |
 | description | Text | Required, nonblank, generated by service for stage changes |
+| from_stage | Text, nullable | Required for Stage change, previous deal stage enum. Null for user activities |
+| to_stage | Text, nullable | Required for Stage change, destination deal stage enum, distinct from from_stage. Null for user activities |
 | occurred_at | UTC timestamp as canonical ISO text | Required, defaults to now on user entry |
 | follow_up_date | Date, nullable | Optional for user activities |
 | follow_up_done | Boolean | Required, default false. Must be false when date is null. |
 
-**Database constraints.** Enforce actual FK existence and required/null rules, enum membership, numeric bounds, booleans and conditional deal dates with SQLAlchemy column and check constraints. For activities, require at least one of contact_id and deal_id. A Stage change must have deal_id, no contact_id, no follow-up date and done=false. System activity creation and mutability, active/relevant eligibility, date relative to Today, and same-organization consistency are enforced in the backend service because they depend on context and current relationships.
+**Database constraints.** Enforce actual FK existence and required/null rules, enum membership, numeric bounds, booleans and conditional deal dates with SQLAlchemy column and check constraints. For activities, require at least one of contact_id and deal_id. A Stage change must have deal_id, no contact_id, no follow-up date, done=false and two distinct valid stage values (from_stage and to_stage). User activities require both stage fields to be null. System activity creation and mutability, active/relevant eligibility, date relative to Today, and same-organization consistency are enforced in the backend service because they depend on context and current relationships.
 
 Use restrictive FK deletion behavior for all domain links. The normal delete path changes only deleted_at. The explicit reset in section 17 deletes all rows in reverse dependency order inside the reset transaction.
 
@@ -486,7 +492,7 @@ Use service functions for contact/deal relationship validation, stage changes an
 2. When stages differ, assign the destination probability, ignoring any stale client-displayed probability. A request to manually set a conflicting probability on a newly entered stage is invalid.
 3. Apply the close-date transition table in Part 1. Any explicit actual date correction is accepted only when the deal stays in its current closed stage. Read Today once for the operation.
 4. Save the new stage, date fields and other validated changes. Compute the insertion index among active destination cards excluding the moved deal. Appending uses the destination list length. Renumber the source and destination active columns, if distinct, or just the current column if reordering.
-5. On a stage change insert exactly one system Activity, recording the previous and destination stage names and a UTC timestamp. Leave contact sales statuses and all existing activity attribution unchanged.
+5. On a stage change insert exactly one system Activity, recording the previous and destination stages as structured from_stage and to_stage values, the generated description and a UTC timestamp. Leave contact sales statuses and all existing activity attribution unchanged.
 6. Commit. Return the resulting record and, for board moves, the current authoritative board snapshot. On failure roll back all changes including history and order.
 
 Use zero-based integer positions. When moving a card between other cards, remove it from its old list before computing the destination index. A repeated same-stage move to its already persisted location does not introduce a timeline event. A move whose expected source stage is stale returns a conflict and the client reloads the board. The operation must work through the direct Deals form and the Pipeline endpoints.
@@ -494,6 +500,8 @@ Use zero-based integer positions. When moving a card between other cards, remove
 ### Shared reporting
 
 Use the same filter and formula helpers for both Dashboard and Pipeline. Obtain the active deal set, stage values, actual win dates and server Today once for each response within a consistent read, summing integral cents and individually rounded weighted values. Python integer arithmetic avoids floating-point rounding in reports.
+
+Compute the historical funnel from the complete set of active deals, using their current values and all of their retained Stage change Activities, including ones marked deleted. Assign New through Won ranks 0–4. Initialize each deal's furthest rank to the current stage's rank, with Lost initialized to New. For each stage change, take the maximum of the existing furthest rank and the ranks of both from_stage and to_stage wherever they belong to the five-stage funnel. This captures a deal's initial stage, skipped stages and earlier progress, including a previous Won. Accumulate a deal's current unweighted value and a count of one into each segment from New through that furthest rank, returning all five entries in order. A value edit changes all segments the deal has reached. A move beyond its previous furthest stage extends its contribution, while backwards moves, reopening, marking Lost and deleting a stage-change Activity preserve it. Soft-deleting the deal removes all of its contributions. A same-stage actual close-date correction changes monthly reporting when applicable and leaves historical funnel values unchanged.
 
 The monthly series starts on the first day of the month eleven months before the current one and ends immediately before the first day of the following month. Populate twelve buckets before assigning active Won deals. Status labels use server Today. Queries for timelines match stored links, include marked-deleted activities, and order by (occurred_at descending, id descending). Recent and task queries filter on the activity's own deleted_at and completion/date as applicable, without filtering out deleted parent records.
 
@@ -553,11 +561,11 @@ Use related record summaries with id, name and deleted (boolean), and is_relevan
 | DELETE /activities/{id} | Confirmed action for user or generated activity | 200, deletion state |
 | GET /pipeline | None | open_totals and columns in fixed stage order, each with ordered active cards and totals |
 | POST /deals/{id}/move | source_stage, stage, destination_index, expected_close_date when reopening | 200, saved deal, current pipeline snapshot, stage_change_activity_id or null |
-| GET /dashboard | None | open_totals, twelve months of wins/revenue, four stage funnel values, follow_ups, recent_activity, today |
+| GET /dashboard | None | open_totals, twelve months of wins/revenue, five historical cumulative funnel entries from New through Won, follow_ups, recent_activity, today |
 
 The list endpoints return the full active dataset. The frontend handles search, sort and relevance/status filtering. Active detail views supply their active related tables, and historical details expose retained linked records as labeled links. Both contact and deal detail timeline fields include deleted Activity records as defined in ACT-05.
 
-The activity resource includes its common metadata, type, contact_id, contact summary, deal_id, deal summary, description, occurred_at, follow_up_date, follow_up_done and deleted_at. A deal activity request can only name its deal as the source, with the backend assigning the stored contact reference. Explicitly changing the links or editing system-only Activity fields via PATCH is rejected.
+The activity resource includes its common metadata, type, contact_id, contact summary, deal_id, deal summary, description, occurred_at, follow_up_date, follow_up_done, from_stage, to_stage and deleted_at. The two stage fields are server-managed and null on user activities. A deal activity request can only name its deal as the source, with the backend assigning the stored contact reference. Explicitly changing the links or editing system-only Activity fields via PATCH is rejected.
 
 For PATCH, omitted keys preserve the saved values. Explicit null clears optional text, an optional main-contact link or follow-up date when permitted. When a stage changes the server supplies the probability and close date rules. Unknown or invalid fields return validation errors rather than silently modifying unrelated state.
 
@@ -580,11 +588,13 @@ Here, destination_index 1 means the second position in the active Negotiation co
 | open_totals | count (integer), value_cents (decimal string), expected_revenue_cents (decimal string) |
 | Pipeline column | stage (enum), count, value_cents, expected_revenue_cents (null for Won/Lost), ordered items of deal resources |
 | Dashboard month | month (ISO YYYY-MM), won_count, won_revenue_cents |
-| Funnel entry | stage, count, value_cents for an open stage |
+| Funnel entry | stage (New, Qualified, Proposal, Negotiation or Won, using the corresponding stage enum), count (active deals historically reaching the stage), value_cents (sum of those deals' current unweighted values as a decimal string) |
 | follow_ups | Array of activity resources filtered to outstanding tasks, each with due_status (overdue, due_today, upcoming) |
 | recent_activity | Array of at most ten activity resources, each with source links |
 | Deletion response | id, deleted_at, deleted=true |
 | Delete impact response | id, record label, applicable linked counts and active task state |
+
+The Dashboard funnel array always contains five entries in New, Qualified, Proposal, Negotiation, Won order, including zero-value and zero-count entries. Counts and values are cumulative according to the furthest stage each active deal has ever reached, applying DASH-03.
 
 ### Error contract
 
@@ -622,39 +632,39 @@ A 409 contact-organization conflict can include the affected active deal IDs and
 
 ## 16. Screen and visual design
 
-The brand skill governs this section. The reference composition below uses a left navigation rail, with a large revenue chart on the Dashboard. Mockups may explore different hierarchy and placement while satisfying APP, TAB, PIPE and DASH requirements and the brand tokens. Use local realistic sample data in every mockup.
+The brand skill and the approved [option 4 mockup](mockups/04-combined.html) govern this section. The design combines the compact left navigation and Pipeline of option 3 with the Dashboard composition and overall look of option 1, plus the revised cumulative sales funnel and dollar formatting. The [Playwright screenshot](mockups/04-combined.png) is the visual reference for implementation and acceptance.
 
 ### Global layout
 
-At 1440 × 900 the reference sidebar occupies about 200px and the content area has 24px outer padding. Use a 16px panel gap and align all page titles and primary actions consistently. At 1280 × 720, a compact 72px navigation rail may use icons with accessible names and tooltips to offer more content space. Under that width, allow horizontal scrolling within wide tables and the Pipeline. Page navigation remains accessible. Use normal window scrolling for detail pages and tables.
+At both desktop and laptop reference sizes, use the compact navigation rail from option 3, approximately 104px wide, with the Accountable mark and wordmark at the top. Each of the five navigation items stacks its icon above its text label, preserving accessible names and tooltips. Use 24px outer content padding at desktop sizes and a 16px panel gap, aligning page titles and primary actions consistently. Allow horizontal scrolling within wide tables and the Pipeline to retain readable card widths. Page navigation remains accessible. Use normal window scrolling for detail pages and tables.
 
-The rail and panels are white on the page background, with rounded corners and no decorative outlines. The active navigation item is a Sea Green pill with Midnight text/icon. A content header shows the page name and relevant primary action. Keep the interface free from ornamental copy, redundant badges, and unnecessary headings.
+The rail and panels are white on the page background, with rounded panels and no decorative outlines. The active navigation item uses a rounded Sea Green background with Midnight text and icon. A content header shows the page name and relevant primary action. On the Dashboard and Pipeline show the local date below the page title. Keep the interface free from ornamental copy, redundant badges and unnecessary headings.
 
 ### Dashboard wireframe
 
 ```text
-+-----------+------------------------------------------------------------------+
-|Accountable| Dashboard                                                        |
-|           | +--------------------------+ +-------------------------+         |
-|Dashboard  | | Open pipeline            | | Expected revenue        |         |
-|Organizations| US$248,350.00            | | US$102,120.50           |         |
-|Contacts   | +--------------------------+ +-------------------------+         |
-|Deals      | +--------------------------------------------+ +---------------+ |
-|Pipeline   | | Revenue won, last 12 months               | | Follow-ups    | |
-|           | | Main line chart, months on x / USD on y    | | Overdue dates | |
-|           | |                                            | | Task + action | |
-|           | +--------------------------------------------+ | Due/upcoming  | |
-|           | +---------------------+ +--------------------+ +---------------+ |
-|           | | Deals won           | | Sales funnel       | | Recent activity| |
-|           | | Monthly bars        | | New      ====      | | Type / context | |
-|           | |                     | | Qualified ===      | | Details / time | |
-|           | |                     | | Proposal  ==       | |                | |
-|           | |                     | | Negotiation =      | |                | |
-|           | +---------------------+ +--------------------+ +----------------+|
-+-----------+------------------------------------------------------------------+
+Compact rail | Dashboard                                      View pipeline
+             | Dec 19, 2026
+Accountable  | +---------------------+ +-------------------+ +--------------+
+             | | Open pipeline       | | Expected revenue  | | Follow-ups   |
+Dashboard    | | $233,300.00         | | $108,005.00       | | Overdue      |
+             | +---------------------+ +-------------------+ | Mark done    |
+Organizations| +-------------------------------------------+ | Due today    |
+             | | Revenue won, last 12 months               | | Mark done    |
+Contacts     | | Line chart, months on x / dollars on y    | | Upcoming     |
+             | |                                           | | Mark done    |
+Deals        | +-------------------------------------------+ +--------------+
+             | +-------------------+ +---------------------+ +--------------+
+Pipeline     | | Deals won         | | Sales funnel        | | Recent       |
+             | | Monthly bars      | | \ New       / Value | | activity     |
+             | |                   | |  \Qualified/  Value | | Type / link  |
+             | |                   | |   \Proposal/  Value | | and time     |
+             | |                   | |   Negotiation Value | |              |
+             | |                   | |      Won      Value | |              |
+             | +-------------------+ +---------------------+ +--------------+
 ```
 
-Use a roughly 2:1 main-to-auxiliary column split, leaving at least 300px for task and feed text at 1440px. The two open pipeline value summaries align directly above the main area. The prominent revenue line chart uses about 280px chart height at the reference desktop size. The lower bar and funnel panels share the main area, with the funnel wide enough for readable stage/value labels. The right area places outstanding tasks first and recent activity below them, with panel-level scrolling if the content is long. At reduced height, the page may scroll and task actions remain accessible.
+Use option 1's roughly 2:1 main-to-auxiliary column split, leaving at least 300px for task and feed text at 1440px. Two equally sized summary cards align directly above the main area. The Open pipeline card uses a pale Sea Green fill (`#D8F7EC`), and the Expected revenue card uses white. Show each main figure prominently with its supporting open-deal count or weighting explanation. The prominent revenue line chart below spans both cards, using about 280px chart height at the reference desktop size. Place the monthly Deals won chart and tapered Sales funnel side by side beneath the revenue chart. The right column places outstanding follow-ups across the upper rows and recent activity alongside the lower charts. Both lists support panel-level scrolling. At reduced height, the page may scroll and task actions remain accessible.
 
 In a follow-up row display the task text on its primary line, the record link and date beneath, and a visible Mark done control. Separate slot labels for Overdue, Due today or Upcoming remain readable when color is unavailable. Edit and Delete are small named actions on the row. For the feed show type, a brief description, linked record names and time. Long descriptions may wrap or use a readable excerpt with the complete item available on its timeline. When a parent is deleted, the existing link's Deleted label remains readable.
 
@@ -669,24 +679,27 @@ Organization detail leads with company name, stored fields and notes. Display it
 ### Pipeline wireframe
 
 ```text
-Pipeline                        Open pipeline US$248,350   Expected US$102,121
+Pipeline                                                                + Add deal
+Dec 19, 2026
 
-+-----------+ +-----------+ +-----------+ +-----------+ +-----------+ +-----------+
-| New     6 | | Qualified | | Proposal  | | Negotiat. | | Won    16 | | Lost    8 |
-| Value     | | Value     | | Value     | | Value     | | Closed    | | Closed    |
-| Expected  | | Expected  | | Expected  | | Expected  | | value     | | value     |
-| + Add deal| | + Add deal| | + Add deal| | + Add deal| | + Add deal| | + Add deal|
-+-----------+ +-----------+ +-----------+ +-----------+ +-----------+ +-----------+
-| US$12,500 | | US$25,000 | |           | | US$9,800  | | US$18,000 | | US$3,600  |
-| Shop fit  | | CRM setup | | dropped   | | Extension | | Renewal   | | Refit     |
-| Horizon   | | Beacon   | | here      | | Parkside  | | Alder     | | Field Co  |
-| 10%, Dec | | Overdue   | |           | | 75%, Dec | | 100%, Dec| | 0%, Nov  |
-+-----------+ +-----------+ +-----------+ +-----------+ +-----------+ +-----------+
+Open pipeline $233,300.00     Expected revenue $108,005.00       12 open deals
+
++------------+ +------------+ +------------+ +------------+ +------------+ +------------+
+| New      3 | | Qualified 3| | Proposal  3| | Negotiat. 3| | Won     19 | | Lost     3 |
+| Value      | | Value      | | Value      | | Value      | | Closed     | | Closed     |
+| Expected   | | Expected   | | Expected   | | Expected   | | value      | | value      |
+| + Add deal | | + Add deal | | + Add deal | | + Add deal | | + Add deal | | + Add deal |
++------------+ +------------+ +------------+ +------------+ +------------+ +------------+
+| $18,500.00 | | $24,000.00 | | $32,500.00 | | $41,000.00 | | $18,600.00 | | $17,000.00 |
+| Website    | | Inventory  | | Workshop   | | Second site| | Support    | | Delivery   |
+| Horizon    | | Beacon     | | Alder      | | Parkside   | | Ellis      | | Harbour    |
+| 10%, Jan   | | Overdue    | | 50%, Jan   | | 75%, Dec   | | 100%, Dec  | | 0%, Dec    |
++------------+ +------------+ +------------+ +------------+ +------------+ +------------+
 ```
 
-Actual mockups and screens show full currency formatting, including cents on financial figures.
+The Pipeline uses option 3's compact navigation, prominently displayed open totals, colored stage banners and amount-first card composition. Show the open-deal count at the right of the summary panel and $ amounts with two decimal places. The primary Add deal action is at the top right of the page, with a separate Add deal control in each column.
 
-Use a 192px initial minimum column width and an approximately 12px gap. Six columns retain readable widths even if horizontal scrolling is needed. A sticky board header holds the two open totals. Each column's labeled stage header holds its count, value, open expected revenue if applicable, and Add deal action. The column body scrolls independently for long stacks. Each empty column displays an insertion/drop space.
+Use a 192px initial minimum column width and an approximately 12px gap. Six columns retain readable widths even if horizontal scrolling is needed. A sticky white board summary holds the two open totals. Use muted Sea Mist column surfaces with a rounded full-width colored stage banner, stage name and a small white count badge. Each column places its value, open expected revenue if applicable, and Add deal action under the banner. The column header remains visible while its body scrolls independently for long stacks. Each empty column displays an insertion/drop space.
 
 Cards are white with a 10px radius, with clear display priority for the amount and deal name, followed by organization and probability/date. Use a short visible Overdue label and pale Raspberry card background for late open deals. Text may wrap or truncate with an accessible full name. A drag area supports click-versus-drag disambiguation, with a small movement threshold (approximately 6px). The dragged card lifts, and the drop target shows a pale insertion slot. A keyboard drag has an equivalent announced stage and position and supports cancellation. Use the same placement rules for all six columns including an empty one.
 
@@ -711,7 +724,7 @@ The color roles below preserve the existing brand. Contrast ratios are calculate
 | Marigold used as text | `#866522` | On Page, 4.86:1 |
 | Late card tint | `#FDECF1` | Midnight, 10.61:1 |
 
-Use the brand colors in the order Sea Green, Marigold, Coral, Cerulean for the four open stages. The two closed stages keep Sea Green for Won and Raspberry for Lost, as in the agreed visual design. The stage text distinguishes New and Won even though they share a color. For chip-sized alert and information backgrounds use the measured darker variants. Avoid small text on the original Raspberry or Cerulean fills.
+Use the brand colors in the order Sea Green, Marigold, Coral, Cerulean for the four open stages. In the Pipeline, the closed stage banners use Sea Green for Won and dark Raspberry for Lost. The cumulative funnel ends with a Midnight Won segment with white text, matching the owner's requested reference style. Use dark Cerulean for the Negotiation banner and funnel segment, and the measured darker variants for chip-sized alert and information backgrounds. Keep stage labels readable.
 
 | Meaning | Color role and text |
 | --- | --- |
@@ -719,7 +732,8 @@ Use the brand colors in the order Sea Green, Marigold, Coral, Cerulean for the f
 | Qualified | Marigold with Midnight, label Qualified |
 | Proposal | Coral with Midnight, label Proposal |
 | Negotiation | Cerulean visual accent, darker chip with white, label Negotiation |
-| Won | Sea Green with Midnight, label Won |
+| Won in Pipeline | Sea Green with Midnight, label Won |
+| Won in the sales funnel | Midnight with white, label Won |
 | Lost | Raspberry visual accent, darker chip with white, label Lost |
 | Lead / Qualified / Customer | Coral / Marigold / Sea Green with Midnight, labeled statuses |
 | Call / Email / Note | Sea Green / Marigold / Coral with explicit type names |
@@ -749,14 +763,14 @@ Use a 4px spacing increment, with 8px between tightly related elements, 12px and
 
 ### Charts
 
-- **Revenue line.** Midnight line about 2px wide with a restrained Sea Green area fill. Show twelve chronological month labels, abbreviated to month and year at the year boundary. Reference axis shows USD values, shortened with currency such as US$25k for readable ticks. Use a zero baseline, subtle horizontal gridlines and a tooltip with the exact month and USD revenue. Clearly mark the current month as in progress. For all zero values still display a readable zero series or empty chart state.
+- **Revenue line.** Midnight line about 2px wide with a restrained Sea Green area fill. Show twelve chronological month labels, abbreviated to month and year at the year boundary. Reference axis shows dollar values, shortened with currency such as $25k for readable ticks. Use a zero baseline, subtle horizontal gridlines and a tooltip with the exact month and dollar revenue. Clearly mark the current month as in progress. For all zero values still display a readable zero series or empty chart state.
 - **Monthly wins.** Use Midnight or the brand's primary Sea Green for the single series, with 4px rounded bar tops and an explicit numeric count axis. Use the same monthly sequence, integer ticks and tooltip with exact count. Show zero months and identify the current one.
-- **Current funnel.** Four horizontal labeled rows show current open values on a shared zero-based scale, with widths proportional to each stage value against the maximum stage value. Stage labels use text outside narrow bars with exact numeric value visible at every width, including zero. The chart can have an all-zero state without invalid widths. Colors follow the four open stages. The chart represents a current stage snapshot.
+- **Historical sales funnel.** Use five centered, stacked trapezoidal segments that narrow from New at the top through Qualified, Proposal, Negotiation and Won at the bottom, as in option 4. The subtitle reads “Value reaching each stage”. When the New cumulative value is positive, each segment's top width is its historical cumulative value divided by the New cumulative value, using a common centered scale. Adjacent segments meet at the next stage's width, separated by a small white gap. Finish Won with the short terminal taper shown in the mockup. Use Sea Green, Marigold and Coral with Midnight text, dark Cerulean with white text for Negotiation, and Midnight with white text for Won. Place the stage names inside sufficiently wide segments and the exact dollar values in a right-aligned column, using subtle dotted leader lines to connect them. If a segment is narrow or zero, place its stage label where it remains legible alongside the value. Show every stage and $0.00 values even when the entire funnel is empty, with an appropriate empty-state message and valid geometry. The funnel figures follow DASH-03 and the historical calculation rules.
 - **Shared chart rules.** Chart units, labels and accessible descriptions identify the displayed measure. One chart uses one unit and scale. Add tooltips and focusable/accessible label equivalents for precise data. Eliminate decorative 3D effects and unnecessary grid emphasis. A chart must agree with the backend amounts and remain legible on a laptop.
 
 ### Presentation, copy and motion
 
-Use local dates in a consistent readable format such as Dec 19, 2026 and date/time Dec 19, 2026, 3:20 PM. The server still uses ISO dates and UTC timestamps in the API. Show money with its currency, for example US$12,500.00. Cents are shown consistently on deal values and totals. Abbreviated axis ticks include US$ and unabridged exact amounts in tooltips. Probability shows an integer with %. Numeric strings align to table positions.
+Use local dates in a consistent readable format such as Dec 19, 2026 and date/time Dec 19, 2026, 3:20 PM. The server uses ISO dates and UTC timestamps in the API. USD is the MVP currency. Display monetary values with the `$` prefix, commas for grouping and two fractional digits, for example $12,500.00 or $0.00. Label monetary entry controls with `$`. Abbreviated axis ticks use the same symbol, for example $25k, and tooltips display exact dollar amounts. Probability shows an integer with %. Numeric strings align to table positions.
 
 | Interaction | Example copy |
 | --- | --- |
@@ -783,9 +797,17 @@ Use local dates in a consistent readable format such as Dec 19, 2026 and date/ti
 
 Use plain business English, sentence case and no exclamation marks. Match button labels to their effects. Keep accessible names and error messages available to assistive technology. Allow resolving errors and closing dialogs from the keyboard. Motion is limited to interface feedback such as a quick dialog transition, card insertion and chart drawing on first render. Honor reduced motion.
 
-### Mockup selection
+### Approved mockup
 
-All three proposed options for Dashboard and Pipeline must preserve required information, actions, stage order, currency, meanings of the charts, overdue treatments and brand tokens. They may explore shell arrangement, density, panel sizing, card emphasis and chart styling. Use the same example record values in each option for a fair comparison. Record the owner's chosen composition and reasons in this spec at the next design step. A selected mockup supersedes provisional placement and dimensions here while retaining the numbered requirements.
+The owner selected **Option 4 — Combined design** after reviewing the three initial options and the revised composite. It is the approved visual reference for the MVP.
+
+- Use the compact left menu from [option 3](mockups/03-sales-position.html), with stacked icons and labels.
+- Use the Dashboard layout and overall look of [option 1](mockups/01-overview.html), including the two summary cards, large revenue line chart, lower monthly wins chart and funnel, and the right-hand follow-up and recent activity panels.
+- Use the Pipeline design from option 3, including the colored stage banners, summary panel and amount-first deal cards.
+- Use the tapered sales funnel with five segments ending in Won and exact values displayed alongside the funnel. After reviewing Ed Donner's [original intent](https://github.com/ed-donner/accountable/blob/d01eea82296f29d49d23eb436176197124641b52/docs/intent.md) and [design specification](https://github.com/ed-donner/accountable/blob/e64d6b48a94ac4bc8e261dae5bbecd5a9eec7ec8/docs/spec.md), the owner chose the historical calculation based on the furthest stage each deal ever reached. The agreed soft-deletion rules apply to the historical funnel.
+- Display USD with the `$` symbol throughout the app.
+
+The approved files are [04-combined.html](mockups/04-combined.html) and its [Playwright screenshot](mockups/04-combined.png). Use the HTML for the exact visual hierarchy, colors and responsive layout, and this specification for the product behavior, data rules and interactions. The mockup uses illustrative sample records to demonstrate the design.
 
 ## 17. Local operations and security
 
@@ -834,16 +856,16 @@ Use a fresh temporary SQLite database for each independent test or reset a fixtu
 | backend/tests/test_schema.py | New schema, constraints and FK enforcement; migration on existing fixture keeps data, date/timestamp round trips, failure preservation, initialization flags |
 | backend/tests/test_records.py | Valid and invalid create/edit for all records; required active organization; optional main contact; same-organization and relevance rules; blank and retained link handling; contact employer change and correction conflicts |
 | backend/tests/test_deletion.py | Every soft-deletion type, confirm-impact counts, original timestamp on repeated delete, IDs/fields/links unchanged, active-list/selector/metrics exclusion, retained-details navigation data and task behavior; reset is the separate destructive path |
-| backend/tests/test_deal_rules.py | Every transition row; default probabilities, open-stage override persistence, fixed Won/Lost, closure date today, past/correct/current dates, reject future, reopen date presence, closed-to-closed and ordinary edits; failure does not create partial history |
+| backend/tests/test_deal_rules.py | Every transition row; default probabilities, open-stage override persistence, fixed Won/Lost, closure date today, past/correct/current dates, reject future, reopen date presence, closed-to-closed and ordinary edits; structured immutable previous and destination stages on successful moves; failure does not create partial history |
 | backend/tests/test_pipeline.py | Appending new cards, all insertion positions, empty destination, same-stage reorder, cross-column order and stage defaults, persisted snapshot, invalid index, stale source, rollback after an injected failure |
 | backend/tests/test_activities.py | Contact-only, deal-only and one shared activity; original contact retained after main contact changes; draft from former/deleted current reference; stage-change entries linked only to deal; edits and deletions visible across timelines; date and done behavior |
-| backend/tests/test_reporting.py | Known cents/probabilities including half-cent tie, stage and board sums, monthly boundaries across year, future/overdue/today dates, zero totals, wins shifting after date correction, reopen and deleted-deal exclusion, active task with deleted parent and feed deduplication |
+| backend/tests/test_reporting.py | Known cents/probabilities including half-cent tie, stage and board sums, five historical cumulative funnel values and counts from a controlled fixture (including the approved mockup's example), all active deals across all close dates, skipped stages, backwards moves, creation directly in Won or Lost, losses following different stages, reopened or subsequently lost Won deals, soft-deleted stage changes retaining progress, soft-deleted deal exclusion, value edits and zero totals, monthly boundaries across year, future/overdue/today dates, wins shifting after date correction with unchanged historical funnel values, active task with deleted parent and feed deduplication |
 | backend/tests/test_seed.py | Deterministic counts and links, dates on first and last days of a month, sample coverage and relative dates, preserved records after restart, failed seed rollback, explicit reset including history |
 | backend/tests/test_api_security.py | Unknown/missing/deleted IDs, validation and error shape, read-only deleted and generated history, rejected ineligible writes, origin/host checks, safe URL scheme |
 
 ### Frontend tests (Vitest)
 
-Use Testing Library and representative mocked JSON responses. Cover exact monetary string/cent conversions and weighting, calendar dates in different local time zones, overwritten and fixed probabilities, stage date fields, contact picker eligibility and retained labels, relevance/status/search composition, numeric sorting and blank/tie behavior, table and chart zero states, loading and retry behavior, form validation preserving input, and rollback of a rejected Pipeline move or closed-to-open cancellation. Confirm that shared record queries are invalidated after confirmed writes across Dashboard, lists, board and timelines. Compare client-side optimistic weighted totals with the same known integer-rounding fixtures used on the backend.
+Use Testing Library and representative mocked JSON responses. Cover exact monetary string/cent conversions, weighting and dollar formatting (including $0.00, $12,500.00 and abbreviated chart ticks), calendar dates in different local time zones, overwritten and fixed probabilities, stage date fields, contact picker eligibility and retained labels, relevance/status/search composition, numeric sorting and blank/tie behavior, table and chart zero states, five ordered funnel segments with the exact returned cumulative values and valid zero-width geometry, loading and retry behavior, form validation preserving input, and rollback of a rejected Pipeline move or closed-to-open cancellation. Confirm that shared record queries are invalidated after confirmed writes across Dashboard, lists, board and timelines. Compare client-side optimistic weighted totals with the same known integer-rounding fixtures used on the backend.
 
 Suggested files are `frontend/src/lib/money.test.ts`, `frontend/src/lib/dates.test.ts`, `frontend/src/components/record-table.test.tsx`, `frontend/src/features/contacts/contact-form.test.tsx`, `frontend/src/features/deals/deal-form.test.tsx`, `frontend/src/features/pipeline/board.test.tsx`, and `frontend/src/api/queries.test.ts`. Add feature tests for activity forms, dashboard formatting and error/empty states.
 
@@ -860,7 +882,7 @@ Every end-to-end test fails on browser console errors and unexpected external ne
 | e2e/deletion.spec.ts | Confirm/cancel each deletion, retained references/history and labels, active-list/metrics exclusion, active tasks on deleted objects, reassign in edit form |
 | e2e/pipeline.spec.ts | Add at each stage, drag before/between/after cards and into empty stage, keyboard drag, reorders, open/closed transitions, override preservation, close correction, reopen date dialog, persisted order after refresh |
 | e2e/activities.spec.ts | Log Note, Call and Email on deal and contact, show a shared activity once per timeline and feed, edit and delete, main contact switch preserving old attribution, stage event deal-only, follow-up completion/reset/deletion |
-| e2e/dashboard.spec.ts | Controlled known amounts, zero months/stages, 12 month chart data, dates today/overdue, stage and date changes, deletion updates and task/feed consistency |
+| e2e/dashboard.spec.ts | Controlled known amounts, dollar formatting, zero months and funnel entries, 12 month chart data, five historical funnel segments in stage order, retention of progress after backwards moves, Lost transitions, reopening and stage-change Activity deletion, date corrections, deal deletion updates, dates today/overdue, task/feed consistency |
 | e2e/persistence.spec.ts | Restart after saved edits, stage moves and deletions; verify they remain. Run explicit confirmed reset on test DB and verify full sample dataset replaces it. |
 | e2e/quality.spec.ts | Desktop sizes, keyboard actions, focus, reduced motion, meaningful error/empty screens, console and network checks |
 | e2e/failures.spec.ts | Simulate unavailable service, failed forms, bad IDs, invalid reopening/date change, stale move or rejected move, cancelled confirm; verify state, position and input remain appropriate |
@@ -878,7 +900,7 @@ This matrix connects the business acceptance criteria in intent.md and the desig
 | 3 — Contact status, related record details, valid links | ORG-01–ORG-03, CON-01–CON-04, REL-01–REL-06 | record/service and frontend form/table tests; manual former-contact and optional-main-contact workflow |
 | 4 — Stage behavior, open totals and persistent card order | DEAL-01–DEAL-08, PIPE-01–PIPE-08 | deal-rules, pipeline, reporting, failures and frontend board/form tests |
 | 5 — Activity timelines, historical attribution, tasks | ACT-01–ACT-07, TASK-01–TASK-05, DEL-06–DEL-07 | activities, deletion, reporting, frontend activity/task query tests; verify shared IDs and task history |
-| 6 — Financial and task accuracy | DASH-01–DASH-07, DEAL-06, PIPE-02, TASK-01–TASK-05 | dashboard and known-fixture reporting tests, same formula in backend and Pipeline preview |
+| 6 — Financial and task accuracy | DASH-01–DASH-07, DEAL-06, PIPE-02, TASK-01–TASK-05 | Dashboard and known-fixture reporting tests for historical cumulative funnel values through Won, monthly wins, individual Pipeline totals and shared weighting formula |
 | 7 — Professional brand and visual quality | APP-06, QUAL-01–QUAL-02, DASH-01–DASH-07, PIPE-03, section 16 | Review chosen mockup, charts, forms, type/color and layout by eye at both desktop sizes; quality browser test |
 | 8 — Complete browser workflow, no console errors | RUN-05, QUAL-04, all feature requirements | All browser tests, manual walkthrough, inspect every screen and console, run npm test |
 | 9 — First-time user and realistic day | APP-07, QUAL-05, APP-01–APP-06, core CRM requirements | A person unfamiliar with the UI discovers the workflow, then the owner performs a realistic sales day and evaluates usability |
@@ -886,8 +908,8 @@ This matrix connects the business acceptance criteria in intent.md and the desig
 
 ### Manual acceptance
 
-Start from the documented command with the actual sample data. Use the app in Google Chrome at 1440 × 900 and 1280 × 720, with the chosen Dashboard and Pipeline mockup as the visual reference. Review every page, detail, and form, including keyboard focus, readable charts, alerts, empty and error states.
+Start from the documented command with the actual sample data. Use the app in Google Chrome at 1440 × 900 and 1280 × 720, with [approved mockup 4](mockups/04-combined.html) and its screenshot as the visual reference. Review every page, detail and form, including the compact navigation, Dashboard layout, colored Pipeline banners, cumulative funnel with Won, dollar formatting, keyboard focus, readable charts, alerts, empty and error states.
 
-Perform a salesperson's day end to end. Review outstanding tasks, add an organization and inbound lead, log a call with follow-up, add a deal with an optional main contact, move it through stages and mark it Won. Correct an actual close date and observe reporting, complete a task, create a contact at a new employer and mark the former contact no longer relevant, and verify historical attribution. Check soft deletion and retained links. Revisit saved changes after refresh and restart. Use a disposable verification database for the destructive reset demonstration.
+Perform a salesperson's day end to end. Review outstanding tasks, add an organization and inbound lead, log a call with follow-up, add a deal with an optional main contact, move it through stages and mark it Won. Correct an actual close date and observe monthly reporting. Reopen the deal using a new expected date and verify that the historical funnel retains the progress through Won while the current pipeline and monthly wins reflect the reopened deal. Complete a task, create a contact at a new employer and mark the former contact no longer relevant, and verify historical attribution. Check soft deletion and retained links. Revisit saved changes after refresh and restart. Use a disposable verification database for the destructive reset demonstration.
 
 Have an unfamiliar salesperson discover the core actions within five minutes (proposed verification target) without instruction, and carry out the representative workflow. Inspect the console and check that all fields, totals, timelines and card order agree. The project owner determines whether the finished app is polished enough to demonstrate to a real small business. Record the observed results and any unverified platform or quality targets.
