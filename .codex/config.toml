@@ -7,6 +7,7 @@ extends = ":workspace"
 glob_scan_max_depth = 3
 
 [permissions.accountable.filesystem.":workspace_roots"]
+".agents" = "write"
 "**/*.env" = "deny"
 
 [mcp_servers.playwright]

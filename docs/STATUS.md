@@ -1,1 +1,5 @@
-MVP intent clarified through a requirements interview and updated in `docs/intent.md`, including the clarification that deals require an organization and have an optional main contact. The project is still in planning, with design and implementation yet to start.
+MVP intent clarified through a requirements interview and updated in `docs/intent.md`, including the clarification that deals require an organization and have an optional main contact.
+
+MVP design expanded in `docs/spec.md` using the specification-writing and brand skills. It begins with a reader-friendly product overview and the five reviewed decisions, followed by 97 numbered requirements, detailed schema and API contracts, visual tokens and wireframes, local operation and security design, proposed performance targets, and a complete verification matrix. `docs/TECH_STACK.md` now reflects the agreed migration, startup, offline, testing and reset design. Visual mockups, implementation and verification are still to come.
+
+Reusable specification-writing skill installed in `.agents/skills/spec-writing/`, with guidance on a human-readable overview, progressively detailed testable requirements, design and verification coverage. Direct skill editing is verified with the project permission profile.
