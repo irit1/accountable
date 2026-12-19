@@ -1,1 +1,1 @@
-The project has not yet started.
+MVP intent clarified through a requirements interview and updated in `docs/intent.md`, including the clarification that deals require an organization and have an optional main contact. The project is still in planning, with design and implementation yet to start.
