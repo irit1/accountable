@@ -724,7 +724,7 @@ The color roles below preserve the existing brand. Contrast ratios are calculate
 | Marigold used as text | `#866522` | On Page, 4.86:1 |
 | Late card tint | `#FDECF1` | Midnight, 10.61:1 |
 
-Use the brand colors in the order Sea Green, Marigold, Coral, Cerulean for the four open stages. In the Pipeline, the closed stage banners use Sea Green for Won and dark Raspberry for Lost. The cumulative funnel ends with a Midnight Won segment with white text, matching the owner's requested reference style. Use dark Cerulean for the Negotiation banner and funnel segment, and the measured darker variants for chip-sized alert and information backgrounds. Keep stage labels readable.
+Use the stage colors in the table consistently throughout the application. Use dark Cerulean for Negotiation and dark Raspberry for Lost on filled stage labels. Use the measured darker variants for chip-sized alert and information backgrounds. Keep stage labels readable.
 
 | Meaning | Color role and text |
 | --- | --- |
@@ -732,8 +732,7 @@ Use the brand colors in the order Sea Green, Marigold, Coral, Cerulean for the f
 | Qualified | Marigold with Midnight, label Qualified |
 | Proposal | Coral with Midnight, label Proposal |
 | Negotiation | Cerulean visual accent, darker chip with white, label Negotiation |
-| Won in Pipeline | Sea Green with Midnight, label Won |
-| Won in the sales funnel | Midnight with white, label Won |
+| Won | Midnight with white, label Won |
 | Lost | Raspberry visual accent, darker chip with white, label Lost |
 | Lead / Qualified / Customer | Coral / Marigold / Sea Green with Midnight, labeled statuses |
 | Call / Email / Note | Sea Green / Marigold / Coral with explicit type names |
@@ -764,7 +763,7 @@ Use a 4px spacing increment, with 8px between tightly related elements, 12px and
 ### Charts
 
 - **Revenue line.** Midnight line about 2px wide with a restrained Sea Green area fill. Show twelve chronological month labels, abbreviated to month and year at the year boundary. Reference axis shows dollar values, shortened with currency such as $25k for readable ticks. Use a zero baseline, subtle horizontal gridlines and a tooltip with the exact month and dollar revenue. Clearly mark the current month as in progress. For all zero values still display a readable zero series or empty chart state.
-- **Monthly wins.** Use Midnight or the brand's primary Sea Green for the single series, with 4px rounded bar tops and an explicit numeric count axis. Use the same monthly sequence, integer ticks and tooltip with exact count. Show zero months and identify the current one.
+- **Monthly wins.** Use Midnight for the single series, with 4px rounded bar tops and an explicit numeric count axis. Use the same monthly sequence, integer ticks and tooltip with exact count. Show zero months and identify the current one.
 - **Historical sales funnel.** Use five centered, stacked trapezoidal segments that narrow from New at the top through Qualified, Proposal, Negotiation and Won at the bottom, as in option 4. The subtitle reads “Value reaching each stage”. When the New cumulative value is positive, each segment's top width is its historical cumulative value divided by the New cumulative value, using a common centered scale. Adjacent segments meet at the next stage's width, separated by a small white gap. Finish Won with the short terminal taper shown in the mockup. Use Sea Green, Marigold and Coral with Midnight text, dark Cerulean with white text for Negotiation, and Midnight with white text for Won. Place the stage names inside sufficiently wide segments and the exact dollar values in a right-aligned column, using subtle dotted leader lines to connect them. If a segment is narrow or zero, place its stage label where it remains legible alongside the value. Show every stage and $0.00 values even when the entire funnel is empty, with an appropriate empty-state message and valid geometry. The funnel figures follow DASH-03 and the historical calculation rules.
 - **Shared chart rules.** Chart units, labels and accessible descriptions identify the displayed measure. One chart uses one unit and scale. Add tooltips and focusable/accessible label equivalents for precise data. Eliminate decorative 3D effects and unnecessary grid emphasis. A chart must agree with the backend amounts and remain legible on a laptop.
 
