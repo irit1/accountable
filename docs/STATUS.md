@@ -189,3 +189,7 @@ Replaced the development-only `httpx` dependency with the supported Starlette Te
 The next complete `npm test` run passed TypeScript and all 239 tests (175 backend, 35 frontend, seven runner and 22 Chrome). There was no pytest warnings summary or Recharts zero-size warning. All performance targets passed and the normal database checksum remained unchanged. The logged HTTP 409, 403, 400, 422 and 404 responses are expected assertions of the conflict, security, validation and missing-record tests.
 
 The owner subsequently reported the same chart-size warning in the shell's connection-recovery unit test. Moved the chart dimension simulation into the shared frontend test setup, restricted to responsive chart containers, and verified that both charts render after the shell retries its connection. The TypeScript check and all 35 frontend tests passed with `NODE_ENV=test` and no chart-size warning.
+
+## Pipeline drag handle interaction
+
+Disabled native browser dragging of the card's detail link and canceled native drag-start events on its content. Deal cards can be moved through the dedicated drag handle, and clicking the card content continues to open its details. Added a Chrome regression that attempts a drag from the card title, checks that no drag preview or move occurs, opens the detail link, then moves the card using its handle and verifies the single stored stage change. All four Pipeline browser tests, all 35 frontend unit tests and the TypeScript check passed.

@@ -36,7 +36,8 @@ const CardContent = memo(function CardContent({ deal, today }: CardProps) {
 
 const CardLink = memo(function CardLink({ deal, today }: CardProps) {
   const location = useLocation()
-  return <Link to={`/deals/${deal.id}`} state={{ from: location.pathname }} className="card-detail" aria-label={deal.name}>
+  return <Link to={`/deals/${deal.id}`} state={{ from: location.pathname }} className="card-detail" aria-label={deal.name}
+    draggable={false} onDragStart={event => event.preventDefault()}>
     <CardContent deal={deal} today={today} />
   </Link>
 }, sameCard)

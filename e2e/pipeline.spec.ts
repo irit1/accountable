@@ -15,6 +15,39 @@ async function stageOrder(request: APIRequestContext, stage: string) {
   return board.columns.find((column:{stage:string}) => column.stage===stage).items.map((row:{name:string}) => row.name)
 }
 
+test('card content opens details and only the drag handle moves the card', async ({page,request}) => {
+  resetFixture('empty')
+  const org = await (await request.post('/api/organizations',{data:{name:'Handle Company'}})).json()
+  const row = await makeDeal(request,org.id,'Handle example','qualified','12501')
+  await page.goto('/pipeline')
+  const link = page.getByRole('link',{name:'Handle example',exact:true})
+  await expect(link).toHaveAttribute('draggable','false')
+  expect(await link.evaluate(element => element.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true})))).toBe(false)
+
+  const title = link.getByRole('heading',{name:'Handle example'})
+  const destination = page.getByTestId('slot-proposal-0')
+  const from = (await title.boundingBox())!
+  const to = (await destination.boundingBox())!
+  await page.mouse.move(from.x + 5, from.y + from.height / 2)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {steps:15})
+    await expect(page.locator('.dragging-source, .overlay-card, .selected-slot')).toHaveCount(0)
+  } finally { await page.mouse.up() }
+  await expect(page).toHaveURL(/\/pipeline$/)
+  expect(await stageOrder(request,'qualified')).toEqual(['Handle example'])
+  expect(await stageOrder(request,'proposal')).toEqual([])
+
+  await link.click()
+  await expect(page).toHaveURL(`/deals/${row.id}`)
+  await expect(page.getByRole('heading',{name:'Handle example'})).toBeVisible()
+  await page.getByRole('link',{name:'Back'}).click()
+  await dragTo(page,'Handle example','proposal',0)
+  await expect.poll(() => stageOrder(request,'proposal')).toEqual(['Handle example'])
+  const detail = await (await request.get(`/api/deals/${row.id}`)).json()
+  expect(detail.timeline.filter((activity:{type:string})=>activity.type==='stage_change')).toHaveLength(1)
+})
+
 test('actual pointer insertion slots, same-column and cross-column order, keyboard move and reopen', async ({page,request}) => {
   resetFixture('empty')
   const org = await (await request.post('/api/organizations',{data:{name:'Board Company'}})).json()
