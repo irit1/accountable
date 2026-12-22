@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -23,7 +24,10 @@ const schema = z.object({
   expected_close_date: z.string(), actual_close_date: z.string(),
 })
 
-export function DealForm({ record, context, onClose }: { record: Deal | null; context?: DealContext; onClose: () => void }) {
+export function DealForm({ record: initialRecord, context, onClose }: { record: Deal | null; context?: DealContext; onClose: () => void }) {
+  // Keep the comparison baseline aligned with the form's initial field values
+  // if the detail query refreshes while the dialog is open.
+  const [record] = useState(initialRecord)
   const orgs = useOrganizations()
   const contacts = useContacts()
   const meta = useMeta()

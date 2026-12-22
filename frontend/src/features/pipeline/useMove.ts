@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '../../api/client'
-import { crmKey, keys } from '../../api/queries'
+import { crmKey, dealMoveKey, keys } from '../../api/queries'
 import type { MoveInput, MoveResult, Pipeline } from '../../api/types'
 import { previewMove } from './move'
 
@@ -10,6 +10,7 @@ export function useMove() {
   const client = useQueryClient()
   const pending = useRef(false)
   const mutation = useMutation({
+    mutationKey: dealMoveKey,
     mutationFn: ({ id, input }: { id: number; input: MoveInput }) => api<MoveResult>(`/deals/${id}/move`, 'POST', input),
     onMutate: async ({ id, input }) => {
       await client.cancelQueries({ queryKey: keys.pipeline })

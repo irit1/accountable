@@ -13,6 +13,8 @@ test('exact open totals, 12 months and five historical funnel values are accessi
   renderApp(<DashboardPage />)
   expect(await screen.findByTestId('dashboard-value')).toHaveTextContent('$233,300.00')
   expect(screen.getByTestId('dashboard-expected')).toHaveTextContent('$108,005.00')
+  expect(screen.getByLabelText('Revenue won over the last 12 months').querySelector('svg.recharts-surface')).toHaveAttribute('width','640')
+  expect(screen.getByLabelText('Monthly deal wins').querySelector('svg.recharts-surface')).toHaveAttribute('height','300')
   expect(screen.getByTestId('funnel-new')).toHaveAccessibleName('New, 34 deals, $640,300.00')
   expect(screen.getByTestId('funnel-won')).toHaveAccessibleName('Won, 20 deals, $382,300.00')
   expect(screen.getByRole('list',{name:'Historical cumulative deal value'}).children).toHaveLength(5)

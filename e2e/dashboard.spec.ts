@@ -71,14 +71,28 @@ test('dashboard reporting follows forward, backward, close, reopen, correction a
   expect(afterCorrection.months.find((row:{month:string})=>row.month===correctedDate.slice(0,7)).won_revenue_cents).toBe('25000')
   await expect(page.getByTestId('funnel-won')).toHaveText(/\$750\.00/)
   await pipeline(page)
-  await dragTo(page,'Report B','proposal',0)
-  await page.getByLabel(/^Expected close date/).fill('2027-03-01')
-  await page.getByRole('button',{name:'Reopen deal',exact:true}).click()
-  await expect.poll(async () => (await (await request.get('/api/deals/'+b.id)).json()).record.stage).toBe('proposal')
-  await page.getByRole('link',{name:'Report B',exact:true}).click()
+  let releaseResponse!: () => void
+  const responseGate = new Promise<void>(resolve => { releaseResponse = resolve })
+  await page.route(`**/api/deals/${b.id}/move`, async route => {
+    const response = await route.fetch()
+    await responseGate
+    await route.fulfill({response})
+  }, {times:1})
+  try {
+    await dragTo(page,'Report B','proposal',0)
+    await page.getByLabel(/^Expected close date/).fill('2027-03-01')
+    await page.getByRole('button',{name:'Reopen deal',exact:true}).click()
+    await expect.poll(async () => (await (await request.get('/api/deals/'+b.id)).json()).record.stage).toBe('proposal')
+    await page.getByRole('link',{name:'Report B',exact:true}).click()
+    await expect(page.getByRole('button',{name:'Edit deal'})).toBeDisabled()
+  } finally { releaseResponse() }
   await page.getByRole('button',{name:'Edit deal'}).click()
+  await expect(page.getByLabel(/^Stage/)).toHaveValue('proposal')
   await page.getByLabel(/^Value/).fill('300.00')
   await save(page)
+  const edited = await (await request.get('/api/deals/'+b.id)).json()
+  expect(edited.record).toMatchObject({stage:'proposal', value_cents:'30000', actual_close_date:null, expected_close_date:'2027-03-01'})
+  expect(edited.timeline.filter((row:{type:string})=>row.type==='stage_change')).toHaveLength(2)
   const stageEvent = page.locator('.timeline-entry').filter({hasText:'Moved from Proposal to Won'})
   await stageEvent.getByRole('button',{name:'Delete',exact:true}).click()
   await page.getByRole('alertdialog').getByRole('button',{name:'Delete',exact:true}).click()

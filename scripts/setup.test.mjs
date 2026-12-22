@@ -105,3 +105,29 @@ test('root runner propagates a failing check and skips later checks', () => {
   assert.equal(status, 7)
   assert.deepEqual(calls, ['first', 'fails'])
 })
+
+test('root runner uses a fresh pytest directory and cleans it after success or failure', () => {
+  const directories = []
+  for (const pytestStatus of [0, 7]) {
+    const status = runChecks({
+      execute(command, args) {
+        if (command !== 'uv') return { status: 0 }
+        const base = args[args.indexOf('--basetemp') + 1]
+        const directory = dirname(base)
+        const cacheOption = args[args.indexOf('-o') + 1]
+        assert.equal(cacheOption, `cache_dir=${join(directory, 'cache')}`)
+        assert.ok(existsSync(directory))
+        assert.ok(!existsSync(base))
+        directories.push(directory)
+        mkdirSync(base)
+        writeFileSync(join(base, 'fixture.db'), 'disposable data')
+        mkdirSync(join(directory, 'cache'))
+        writeFileSync(join(directory, 'cache', 'nodeids'), '[]')
+        return { status: pytestStatus }
+      },
+    })
+    assert.equal(status, pytestStatus)
+    assert.ok(!existsSync(directories.at(-1)))
+  }
+  assert.notEqual(directories[0], directories[1])
+})

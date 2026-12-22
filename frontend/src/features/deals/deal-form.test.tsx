@@ -1,6 +1,10 @@
-import { screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import type { ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
+import { makeQueryClient } from '../../api/queries'
 import { DealForm } from './DealForm'
 import { deal, json, mockApi, renderApp, today } from '../../../tests/fixtures'
 
@@ -54,4 +58,21 @@ test('closed fields and explicit reopening date, cancel sends no mutation', asyn
   expect(write).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button',{name:'Cancel'}))
   expect(close).toHaveBeenCalled()
+})
+
+test('a detail refresh while editing cannot turn a value change into a stage change', async () => {
+  const user = userEvent.setup()
+  const write = vi.fn(() => json(deal))
+  mockApi(write)
+  const client = makeQueryClient()
+  const wrapper = ({children}: {children: ReactNode}) => <QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>
+  const closed = {...deal, stage:'won' as const, probability:100, actual_close_date:today}
+  const {rerender} = render(<DealForm record={closed} onClose={() => {}} />, {wrapper})
+  const value = screen.getByLabelText(/^Value/)
+  await user.clear(value)
+  await user.type(value,'300.00')
+  rerender(<DealForm record={deal} onClose={() => {}} />)
+  expect(screen.getByLabelText(/^Stage/)).toHaveValue('won')
+  await user.click(screen.getByRole('button',{name:'Save changes'}))
+  await waitFor(() => expect(write).toHaveBeenCalledWith('/api/deals/5','PATCH',{value_cents:'30000'}))
 })

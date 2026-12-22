@@ -5,6 +5,7 @@ import { api } from './client'
 import type { Collection, Contact, ContactDetail, Dashboard, Deal, DealDetail, DeleteImpact, DeletionResult, Metadata, Organization, OrganizationDetail, Pipeline, Resource } from './types'
 
 export const crmKey = ['crm'] as const
+export const dealMoveKey = ['deal-move'] as const
 export const keys = {
   meta: [...crmKey, 'meta'] as const,
   list: (resource: Resource) => [...crmKey, resource] as const,

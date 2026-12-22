@@ -28,18 +28,33 @@ test('actual pointer insertion slots, same-column and cross-column order, keyboa
   await expect.poll(() => stageOrder(request,'new')).toEqual(['Board B','Board A'])
   await dragTo(page,'Board B','new',1)
   await expect.poll(() => stageOrder(request,'new')).toEqual(['Board A','Board B'])
-  await dragTo(page,'Board C','new',1)
-  await expect.poll(() => stageOrder(request,'new')).toEqual(['Board A','Board C','Board B'])
-  await expect(page.getByTestId('pipeline-expected')).toHaveText('$12.52')
-  await dragTo(page,'Board C','proposal',0)
+  const handle = page.getByRole('button',{name:'Drag Board C'})
+  let releaseResponse!: () => void
+  const responseGate = new Promise<void>(resolve => { releaseResponse = resolve })
+  await page.route(`**/api/deals/${c.id}/move`, async route => {
+    const response = await route.fetch()
+    await responseGate
+    await route.fulfill({response})
+  }, {times:1})
+  try {
+    await dragTo(page,'Board C','new',1)
+    await expect.poll(() => stageOrder(request,'new')).toEqual(['Board A','Board C','Board B'])
+    await expect(page.getByTestId('pipeline-expected')).toHaveText('$12.52')
+    await expect(handle).toBeDisabled()
+    // The following drag must wait for the browser to reconcile the saved move.
+    const nextDrag = dragTo(page,'Board C','proposal',0)
+    releaseResponse()
+    await nextDrag
+  } finally { releaseResponse() }
   await expect.poll(() => stageOrder(request,'proposal')).toEqual(['Board C'])
   await expect(page.getByTestId('pipeline-expected')).toHaveText('$62.53')
-  const handle = page.getByRole('button',{name:'Drag Board C'})
+  await expect(handle).toBeEnabled()
   await handle.focus()
   await page.keyboard.press('Space')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Space')
   await expect.poll(() => stageOrder(request,'negotiation')).toEqual(['Board C'])
+  await expect(handle).toBeEnabled()
   await handle.focus()
   await page.keyboard.press('Space')
   await page.keyboard.press('ArrowLeft')

@@ -1,6 +1,6 @@
 # Accountable MVP status
 
-Implementation and automated proof of the eight-phase MVP plan are complete on Windows 10 with installed Chrome. The final `npm test` run passed TypeScript and all 237 tests, and the practical browser walkthrough, restart, reset and performance checks succeeded. The owner's first-time usability and visual acceptance remains the final acceptance step. Mac and Linux execution remain unverified.
+Implementation and automated proof of the eight-phase MVP plan are complete on Windows 10 with installed Chrome. The latest `npm test` run passed TypeScript and all 239 tests after the subsequent Windows, timing and test-warning fixes. The practical browser walkthrough, restart, reset and performance checks succeeded. The owner's first-time usability and visual acceptance remains the final acceptance step. Mac and Linux execution remain unverified.
 
 ## Run locally
 
@@ -20,7 +20,7 @@ Run all automated checks with
 npm test
 ```
 
-This checks TypeScript, pytest, Vitest, setup/runner tests and installed-Chrome Playwright scenarios. It uses disposable databases and independent ports. No running service is required.
+This checks TypeScript, pytest, Vitest, setup/runner tests and installed-Chrome Playwright scenarios. It uses disposable databases and independent ports. No running service is required. Each invocation gives pytest its own temporary directory for both fixtures and its cache, and removes it when the runner exits normally, including after a failing check.
 
 To restore the sample records from the repository root, run
 
@@ -169,3 +169,23 @@ The final complete `npm test` rerun exited successfully with the initialized nor
 The documented interactive `npm run seed` command was exercised on a disposable copy of the practical-day database. It displayed that database's path and pre-reset counts, accepted the typed `RESET` confirmation, and exited successfully. Independent database inspection confirmed 20 organizations, 50 contacts, 48 deals and 160 activities. The normal database's SHA-256 remained unchanged.
 
 Engineering implementation and automated verification are complete. The owner still needs to perform the final first-time usability and visual acceptance described in the plan. No implementation commits have been made.
+
+## Windows test-runner temporary directory fix
+
+The owner encountered `WinError 5` when pytest tried to access its shared per-user temporary directory. The root test runner now allocates a unique operating-system temporary directory for each invocation, passes an explicit `--basetemp` to pytest, and removes the owned directory in a `finally` block after the checks finish. The runner regression test verifies distinct directories and cleanup after both success and failure. All seven setup/runner tests passed. An actual run of all 175 backend tests through the changed runner passed and the temporary directory was confirmed removed. The separate full application regression rerun also passed TypeScript, all 175 backend tests, all 34 frontend tests, the original six runner tests and all 22 Chrome tests, including the performance targets. The test services shut down successfully.
+
+## Pipeline and deal editor timing fixes
+
+The owner's failed Pipeline trace showed the test pressing a disabled drag handle after the preceding move had committed in SQLite and while the browser was still reconciling its response. The shared pointer helper now waits for the handle to become enabled and confirms drag activation. Keyboard actions also wait for the enabled handle. The Pipeline proof deliberately holds a move response after the database commit and checks that the handle is disabled until reconciliation. The original failing scenario passed five consecutive targeted runs.
+
+A subsequent full run uncovered an application race when opening a cached deal detail immediately after reopening the deal. The form's initial Won values could be compared against refreshed Proposal data, inadvertently closing the deal during a value edit. Deal detail actions now wait for pending moves and detail refreshes, and the deal form keeps its initial record as the comparison baseline. The frontend regression verifies a value-only PATCH when refreshed data arrives during editing. The Dashboard browser regression holds the reopen response, verifies the disabled edit action, and confirms the value edit preserves the reopened stage and exactly two stage-change events. The Dashboard scenario passed three consecutive targeted runs.
+
+The complete final `npm test` rerun exited successfully with the normal database's SHA-256 unchanged. TypeScript, all 175 backend tests, 35 frontend tests, seven setup/runner tests and 22 Chrome tests passed (239 tests). The performance scenario again met all targets, including API p95s of 18.4/23.4/19.6/19.7 ms for Dashboard/organizations/contacts/deals, search at 36.3 ms, filter at 22.7 ms, navigation at 301.5 ms, and no warmed drag long task of 50 ms or more.
+
+## Test warning cleanup
+
+Replaced the development-only `httpx` dependency with the supported Starlette TestClient dependency, `httpx2`, locked at 2.18.1. The pytest cache now resides alongside the fixtures in the runner's unique temporary directory and is removed with it, avoiding the shared `.pytest_cache` permission error. The Dashboard unit tests provide the positive layout dimensions that jsdom cannot calculate, and assert that both real Recharts SVG charts render at those dimensions.
+
+The next complete `npm test` run passed TypeScript and all 239 tests (175 backend, 35 frontend, seven runner and 22 Chrome). There was no pytest warnings summary or Recharts zero-size warning. All performance targets passed and the normal database checksum remained unchanged. The logged HTTP 409, 403, 400, 422 and 404 responses are expected assertions of the conflict, security, validation and missing-record tests.
+
+The owner subsequently reported the same chart-size warning in the shell's connection-recovery unit test. Moved the chart dimension simulation into the shared frontend test setup, restricted to responsive chart containers, and verified that both charts render after the shell retries its connection. The TypeScript check and all 35 frontend tests passed with `NODE_ENV=test` and no chart-size warning.
