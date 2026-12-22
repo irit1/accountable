@@ -1,0 +1,30 @@
+{
+  "cases": [
+    { "value_cents": "0", "probability": 10, "expected_revenue_cents": "0" },
+    { "value_cents": "12501", "probability": 25, "expected_revenue_cents": "3125" },
+    { "value_cents": "5", "probability": 10, "expected_revenue_cents": "1" },
+    { "value_cents": "1", "probability": 50, "expected_revenue_cents": "1" },
+    { "value_cents": "99", "probability": 0, "expected_revenue_cents": "0" },
+    { "value_cents": "9223372036854775807", "probability": 75, "expected_revenue_cents": "6917529027641081855" },
+    { "value_cents": "9223372036854775807", "probability": 25, "expected_revenue_cents": "2305843009213693952" }
+  ],
+  "groups": [
+    {
+      "deals": [
+        { "value_cents": "12501", "probability": 25 },
+        { "value_cents": "5", "probability": 10 },
+        { "value_cents": "5", "probability": 10 }
+      ],
+      "value_cents": "12511",
+      "expected_revenue_cents": "3127"
+    },
+    {
+      "deals": [
+        { "value_cents": "9223372036854775807", "probability": 75 },
+        { "value_cents": "9223372036854775807", "probability": 25 }
+      ],
+      "value_cents": "18446744073709551614",
+      "expected_revenue_cents": "9223372036854775807"
+    }
+  ]
+}
